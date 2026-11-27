@@ -295,6 +295,18 @@ def spec_table(doc, n, cap, header, rows, widths=None, font=9.0):
     label = n.t()
     CAPTIONS.append((label + ":", cap))
     R.rows_table(doc, label, cap, header, rows, widths=widths, font=font)
+    # A long table runs over a page break, and a continuation page of bare
+    # numbers with no column names on it cannot be read.
+    try:
+        from docx.oxml.ns import qn
+        from docx.oxml import OxmlElement
+        tbl = doc.tables[-1]
+        pr = tbl.rows[0]._tr.get_or_add_trPr()
+        el = OxmlElement("w:tblHeader")
+        el.set(qn("w:val"), "true")
+        pr.append(el)
+    except Exception:                                          # pragma: no cover
+        pass
 
 
 def blank_field(doc, label, lines=1):
@@ -1806,6 +1818,8 @@ def assemble(a, x, toc=None, lof=None, lot=None, out=None):
         R.ch6_paired(doc, x, n, A)
         R.ch6_gain(doc, x, n, A, S)
         R.ch6_ablation(doc, x, n, A, a.figures)
+    ch6_ablation_full(doc, x, n, A, a.runs, a.figures)
+    with shimmed():
         R.ch6_permutation(doc, x, n, A)
         R.ch6_samplesize(doc, x, n, A, a.figures)
         R.ch6_percohort(doc, x, n, A)
@@ -1865,7 +1879,12 @@ def check_refs(docx_path: str) -> int:
     text = _html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"</w:p>", "\n", xml)))
     headings = set()
     for line in text.split("\n"):
-        m = re.match(r"\s*(\d+\.\d+(?:\.\d+)?)\s+\S", line)
+        # A heading is "6.14 Title": a chapter number in range, then a word
+        # that starts with a capital. Without the second condition a table
+        # cell reading "0.5772 \u00b1 0.0057" is counted as a heading, which
+        # inflates the set a reference is checked against and can hide a
+        # genuinely broken one.
+        m = re.match(r"\s*((?:[1-9]|10)\.\d+(?:\.\d+)?)\s+[A-Z]", line)
         if m:
             headings.add(m.group(1))
         m = re.match(r"\s*(?:Chapter|Appendix)\s+(\S+)", line.strip())
@@ -2014,6 +2033,233 @@ def main() -> int:
         print("every value in the document came from the payload or a run "
               "artefact")
     return check_refs(a.out)
+
+
+
+
+# --------------------------------------------------------------------------- #
+# Chapter 6 - the rest of the ablation (CLO4)
+# --------------------------------------------------------------------------- #
+SHORT_ARM = {
+    # Column headings for the wide ablation matrix. The run's own names are
+    # "no_clinical_residual" and the like, which wrap over three lines in a
+    # nine-column table; the minus sign says the same thing in one.
+    "no_clinical": "\u2212clinical",
+    "no_clinical_residual": "\u2212clin. resid.",
+    "no_gene_graph": "\u2212gene graph",
+    "no_module_pool": "\u2212module pool",
+    "no_patient_graph": "\u2212patient graph",
+    "no_disentangle": "\u2212disentangle",
+    "no_contrast": "\u2212contrast",
+}
+
+
+def ch6_ablation_full(doc, x, n, A, runs, figdir):
+    """The ablation beyond its headline table.
+
+    The carried-over Section 6.14 reports balanced accuracy against two
+    yardsticks, which is what the earlier structure had room for. The
+    ablation run recorded 27 metrics for all eight arms, so most of what
+    was measured was never shown. These subsections report the rest, and
+    they call scripts/build_ablation_study.py for every derived quantity,
+    so this chapter and the standalone study cannot disagree.
+    """
+    import build_ablation_study as BA
+
+    tag = os.path.basename(runs).replace("runs_pan_", "")
+    try:
+        summ, src = BA.load(runs, tag)
+    except FileNotFoundError:
+        head(doc, "6.14.1 The Rest of the Ablation")
+        P(doc, "The ablation phase did not run for this target, so there "
+               "is nothing further to report.", italic=True)
+        return
+
+    E = {arm: {m: BA.effect(summ, arm, m) for m in
+               BA.CLASSIFICATION + BA.SURVIVAL + BA.CALIBRATION}
+         for arm, _, _ in BA.ARMS}
+    lab = {arm: l for arm, l, _ in BA.ARMS}
+
+    # ---- 6.14.1 the full matrix ------------------------------------------ #
+    head(doc, "6.14.1 Every Arm Against Every Metric")
+    P(doc, "The table below is the whole of what the ablation measured: "
+           "eight arms, each metric the pipeline produces, mean over the "
+           "folds with the fold spread beside it. The headline table above "
+           "is one row of it. Reading down a column shows what one removal "
+           "did to everything at once, which is the only way to notice "
+           "that a component can help one head and not the other.")
+    order = ["full"] + [a for a, _, _ in BA.ARMS]
+    metrics = BA.CLASSIFICATION + BA.SURVIVAL + BA.CALIBRATION + ["seconds"]
+    rows = []
+    for m in metrics:
+        row = [BA.PRETTY.get(m, m)]
+        for arm in order:
+            d = 2 if m in ("logrank_chi2", "seconds") else 4
+            row.append(BA.pm(BA.mean(summ, arm, m), BA.sd(summ, arm, m), d))
+        rows.append(row)
+    spec_table(doc, n,
+               "The complete ablation matrix: every arm against every "
+               "metric, mean ± fold SD, read from the ablation run's "
+               f"own export ({os.path.basename(src)}). The first column is "
+               "the full model; each other column removes one component "
+               "and changes nothing else. Absolute values are lower than "
+               "Section 6.6's because the ablation ran at reduced "
+               "settings, and only differences between columns are "
+               "interpreted.",
+               ["Metric", "full"] + [SHORT_ARM.get(a, a)
+                                      for a, _, _ in BA.ARMS], rows,
+               widths=[1.25] + [0.655] * 8, font=6.5)
+
+    # ---- 6.14.2 the survival head ---------------------------------------- #
+    head(doc, "6.14.2 The Effect on the Survival Head")
+    up = [a for a, _, _ in BA.ARMS if (E[a]["c_index"].get("delta") or 0) > 0]
+    both = [a for a, _, _ in BA.ARMS
+            if (E[a]["balanced_accuracy"].get("delta") or 0) < 0
+            and (E[a]["c_index"].get("delta") or 0) < 0]
+    best = max(up, key=lambda a: E[a]["c_index"]["delta"]) if up else None
+    full_c = BA.mean(summ, "full", "c_index")
+    rows = [[lab[a], BA.f(E[a]["c_index"].get("arm_mean")),
+             BA.sgn(E[a]["c_index"].get("delta")),
+             BA.f(E[a]["c_index"].get("se")),
+             BA.f(E[a]["c_index"].get("z"), 2),
+             BA.sgn(E[a]["balanced_accuracy"].get("delta"))]
+            for a, _, _ in BA.ARMS]
+    spec_table(doc, n,
+               "The C-index when each component is removed, against the "
+               f"full model's {BA.f(full_c)}, with the change in balanced "
+               "accuracy beside it for comparison. No Floors column "
+               "appears: the ±0.01 of Section 6.9 was measured on "
+               "balanced accuracy, and carrying it to this scale would be "
+               "an assumption rather than a measurement.",
+               ["Component removed", "C-index", "Δ C-index", "SE",
+                "|Δ|/SE", "Δ BAcc"], rows,
+               widths=[2.1, 0.85, 0.9, 0.75, 0.75, 0.9], font=8.5)
+    R.rich(doc, [("This is the finding the headline table hides. ", True),
+                 (f"Removing a component moved the C-index upward for "
+                  f"{BA._word(len(up))} of the seven arms"
+                  + (", the largest being "
+                     + lab[best] + " at "
+                     + BA.sgn(E[best]['c_index']['delta']) + ". "
+                     if best else ". ")
+                  + f"Only {BA._word(len(both))} arm"
+                  + ("" if len(both) == 1 else "s")
+                  + " hurt both heads at once"
+                  + ((": " + ", ".join(lab[a] for a in both) + ". ")
+                     if both else ". ")
+                  + "The structural components buy a little classification "
+                    "accuracy and buy nothing measurable for survival "
+                    "ranking. These are small moves, none of them is "
+                    "supported by a floor measured on this scale, and the "
+                    "claim is therefore deliberately weak — but a "
+                    "design justified by its graph machinery has to answer "
+                    "it, and this report records it rather than explaining "
+                    "it away.", False)])
+
+    # ---- 6.14.3 calibration ----------------------------------------------- #
+    head(doc, "6.14.3 The Effect on Calibration and Confidence")
+    cal = BA.CALIBRATION
+    rows = [["Full model (its value, not a change)"]
+            + [BA.f(BA.mean(summ, "full", m)) for m in cal]]
+    rows += [[lab[a]] + [BA.sgn(E[a][m].get("delta")) for m in cal]
+             for a, _, _ in BA.ARMS]
+    spec_table(doc, n,
+               "Calibration and confidence, as the change from the full "
+               "model. For log loss, the Brier score and the calibration "
+               "error a SMALLER value is better, so a positive change here "
+               "is a worse model — the opposite of every other table "
+               "in this section. The mean predictive entropy is neither "
+               "better nor worse, only more or less confident.",
+               ["Component removed"] + [BA.PRETTY[m] for m in cal], rows,
+               widths=[2.3, 0.95, 0.95, 1.2, 1.1], font=8.0)
+    ece_full = BA.mean(summ, "full", "ece")
+    ece_nc = E["no_clinical"]["ece"].get("arm_mean")
+    ent_full = BA.mean(summ, "full", "mean_predictive_entropy")
+    ent_nc = E["no_clinical"]["mean_predictive_entropy"].get("arm_mean")
+    P(doc, f"One row needs reading carefully. Removing the clinical "
+           f"covariates improves the calibration error, from "
+           f"{BA.f(ece_full)} to {BA.f(ece_nc)}. That is not a better "
+           f"model. A model that has lost its most informative input "
+           f"predicts close to the class prior, and a prediction near the "
+           f"prior is easy to calibrate and useless to a clinician: the "
+           f"same arm's mean predictive entropy rises from "
+           f"{BA.f(ent_full)} to {BA.f(ent_nc)} nats, which is the model "
+           f"saying it does not know. Calibration error alone cannot rank "
+           f"these arms, which is why it is tabulated beside the "
+           f"discrimination metrics and never instead of them.")
+
+    # ---- 6.14.4 groups ----------------------------------------------------- #
+    head(doc, "6.14.4 Grouped Reading")
+    rows = []
+    for g in ("Input", "Architecture", "Objective"):
+        arms = [a for a, _, gg in BA.ARMS if gg == g]
+        ds = [E[a]["balanced_accuracy"].get("delta") for a in arms]
+        ds = [d for d in ds if d is not None]
+        worst = min(arms, key=lambda a: E[a]["balanced_accuracy"]["delta"])
+        rows.append([g, str(len(arms)), BA.sgn(sum(ds)) if ds else "—",
+                     lab[worst],
+                     BA.sgn(E[worst]["balanced_accuracy"]["delta"]),
+                     str(sum(1 for a in arms
+                             if E[a]["balanced_accuracy"].get("outside_floor")))])
+    spec_table(doc, n,
+               "The arms collapsed into the three groups they belong to. "
+               "The summed delta is a sum of measured single removals and "
+               "NOT the effect of removing a whole group: the arms were "
+               "never removed together, so the interactions were never "
+               "measured and components can overlap in what they supply.",
+               ["Group", "Arms", "Summed Δ BAcc", "Largest single arm",
+                "Its Δ", "Arms outside the floor"], rows,
+               widths=[1.0, 0.5, 1.1, 1.9, 0.75, 1.15], font=8.5)
+
+    # ---- 6.14.5 cost -------------------------------------------------------- #
+    head(doc, "6.14.5 What Each Component Costs to Keep")
+    full_s = BA.mean(summ, "full", "seconds")
+    rows = []
+    for a, l, _ in BA.ARMS:
+        s = BA.mean(summ, a, "seconds")
+        rows.append([l, BA.f(s, 1),
+                     BA.sgn((s - full_s) if (s and full_s) else None, 1),
+                     BA.f((full_s / s) if (s and full_s) else None, 2),
+                     BA.sgn(E[a]["balanced_accuracy"].get("delta"))])
+    spec_table(doc, n,
+               f"Fit time per fold for each arm against the full model's "
+               f"{BA.f(full_s, 0)} s, and what that time buys. A speed-up "
+               f"above 1.00 means the model is faster without the "
+               f"component.",
+               ["Component removed", "Seconds", "Δ Seconds",
+                "Speed-up", "Δ BAcc"], rows,
+               widths=[2.2, 0.95, 1.0, 0.85, 1.0], font=8.5)
+    pg = E["no_patient_graph"]["balanced_accuracy"]
+    s_pg = BA.mean(summ, "no_patient_graph", "seconds")
+    P(doc, f"The learned patient graph is the component worth naming "
+           f"here. It is the most expensive part of the model, and "
+           f"removing it makes a fold "
+           f"{BA.f((full_s / s_pg) if (s_pg and full_s) else None, 2)}"
+           f"× faster for {BA.sgn(pg.get('delta'))} balanced "
+           f"accuracy, {BA.f(pg.get('floors'), 1)} times the noise floor. "
+           f"Anyone reproducing this work on a tight compute budget should "
+           f"drop it first. That is an uncomfortable sentence about a "
+           f"component the architecture was partly designed around, and it "
+           f"is the measurement rather than an opinion.")
+    for fig, cap in (
+        ("figA2_class_vs_survival.png",
+         "The two prediction heads disagree about every component. Each "
+         "mark is one removal, placed by its effect on balanced accuracy "
+         "and on the C-index. A component that earned its place in both "
+         "heads would sit below and left of the origin; the two clinical "
+         "arms are off this scale and their coordinates are printed on "
+         "the panel."),
+        ("figA3_cost.png",
+         "Fit time against what the component buys. Left of the dashed "
+         "line the model is cheaper without the component; the shaded "
+         "band is the measured ±0.01 noise floor. The cheap arms "
+         "cluster near zero effect."),
+    ):
+        path = os.path.join(ROOT, "deliverables", "ablation", fig)
+        if os.path.isfile(path):
+            label = n.f()
+            R.caption(doc, label + ":", cap)
+            CAPTIONS.append((label + ":", cap))
+            R.add_figure(doc, path, width=5.4)
 
 
 if __name__ == "__main__":

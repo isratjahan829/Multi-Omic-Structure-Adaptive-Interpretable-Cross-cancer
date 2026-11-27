@@ -8,7 +8,7 @@ has since retracted. Read this before sending anything to an examiner.
 |---|---|---|
 | `CSE400B-Capstone-Report.docx` / `.pdf` | **Current, and the one that matches the department's template.** Built by `scripts/build_capstone_report.py`: 95 pages in the ten-chapter CLO-mapped structure, with the front matter, three appendices, and lists of figures and tables. | **Yes — this one** |
 | `CSE400B-MOSAIC-GNN-Report.docx` / `.pdf` | **Current, earlier structure.** Built by `scripts/build_ewu_report.py`, 70 pages, eight chapters. Same findings, same numbers, same source; it predates the CLO template and is kept because the capstone report is generated from its chapter functions. | Only if the eight-chapter form is wanted |
-| `ablation/ABLATION_STUDY.docx` / `.md` | **Current.** The ablation on its own, built by `scripts/build_ablation_study.py`: 7 pages, 9 tables, 3 figures. Section 6.10 of the report is the short version of it. | Alongside, if asked for the ablation separately |
+| `ablation/ABLATION_STUDY.docx` / `.md` | **Current.** The ablation on its own, built by `scripts/build_ablation_study.py`: 7 pages, 9 tables, 3 figures. The capstone report now carries the same study in §6.14 and its five subsections, so this file is only needed if the ablation is wanted as a separate document. | Only if asked for separately |
 | `MOSAIC_GNN_draft.docx` | Superseded. A journal-style manuscript from an earlier stage. Honest but less complete. | No |
 | `MOSAIC_GNN_Blackbook_updated.docx` | **Superseded and unsafe as it stands** — see below. | **No** |
 

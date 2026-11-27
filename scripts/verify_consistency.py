@@ -329,7 +329,8 @@ def capstone_checks(path: str, facts: dict) -> list:
 
     heads = set()
     for para in paras:
-        m = re.match(r"(\d+\.\d+(?:\.\d+)?)\s+\S", para)
+        # "6.14 Title", not a table cell that begins with a decimal.
+        m = re.match(r"((?:[1-9]|10)\.\d+(?:\.\d+)?)\s+[A-Z]", para)
         if m:
             heads.add(m.group(1))
     refs, bad = 0, set()
