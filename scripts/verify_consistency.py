@@ -30,6 +30,7 @@ the page, not what a data structure holds.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
 import re
@@ -176,6 +177,72 @@ class Checker:
         print(f"{len(self.rows)} checks: {len(self.rows) - fails - warns} "
               f"PASS, {warns} WARN, {fails} FAIL")
         return fails
+
+
+def ablation_study_checks(runs: str) -> list:
+    """Check the standalone ablation study against the run's own export.
+
+    Two questions, both answerable without rebuilding anything. Does every
+    delta printed in its focused balanced-accuracy table equal the arm mean
+    minus the full mean, as the export records them? And does the document
+    carry the same numbers as the CSV beside it? A hand-edited table fails
+    the first; a document rebuilt against a different run fails the second.
+    """
+    out = []
+    folder = os.path.join(REPO, "deliverables", "ablation")
+    table = os.path.join(folder, "tableA2b_balanced_accuracy.csv")
+    doc = os.path.join(folder, "ABLATION_STUDY.docx")
+    export = os.path.join(runs, os.path.basename(runs).replace(
+        "runs_pan_", "") + "_ablation.json")
+    if not os.path.isfile(table):
+        out.append(("ablation study built from the run export", "SKIP",
+                    "no deliverables/ablation; run "
+                    "scripts/build_ablation_study.py"))
+        return out
+    if not os.path.isfile(export):
+        out.append(("ablation study built from the run export", "SKIP",
+                    f"no ablation export at {export}"))
+        return out
+    with open(export) as fh:
+        summ = json.load(fh)
+
+    def m(arm):
+        v = ((summ.get(arm) or {}).get("balanced_accuracy") or {}).get("mean")
+        return float(v) if isinstance(v, (int, float)) else None
+
+    full = m("full")
+    worst, n = 0.0, 0
+    with open(table, newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    # The CSV carries the readable component name, so map it back to the arm.
+    import build_ablation_study as BA
+    by_label = {lab: arm for arm, lab, _ in BA.ARMS}
+    for r in rows:
+        arm = by_label.get(r["Component removed"])
+        a, d = m(arm), r.get("Delta")
+        if a is None or full is None or d in (None, "", "—"):
+            continue
+        worst = max(worst, abs((a - full) - float(d)))
+        n += 1
+    ok = n == len(BA.ARMS) and worst < 5e-5
+    out.append(("ablation study built from the run export",
+                "PASS" if ok else "FAIL",
+                f"{n} arms, every delta reproduces to {worst:.1e}" if ok
+                else f"{n} arms checked, worst disagreement {worst:.1e}"))
+
+    if os.path.isfile(doc):
+        text = squash(docx_text(doc))
+        missing = [r["Component removed"] for r in rows
+                   if squash(r["Delta"]) not in text]
+        out.append(("ablation study document matches its tables",
+                    "PASS" if not missing else "FAIL",
+                    f"all {len(rows)} deltas appear in the .docx"
+                    if not missing
+                    else "absent from the document: " + ", ".join(missing)))
+    else:
+        out.append(("ablation study document matches its tables", "SKIP",
+                    "no ABLATION_STUDY.docx"))
+    return out
 
 
 def main() -> int:
@@ -505,6 +572,11 @@ def main() -> int:
                   "PASS" if warned else ("WARN" if not nb_md else "FAIL"),
                   "the separating banner is present" if warned
                   else "no banner separating the reduced run"))
+    # The standalone ablation study is generated from the same export the
+    # report reads. If someone edits its tables by hand, or rebuilds it
+    # against a different run, these two checks catch it.
+    extra.extend(ablation_study_checks(a.runs))
+
     w = max(len(e[0]) for e in extra) + 2
     for label, verdict, note in extra:
         print(f"{label.ljust(w)}{verdict:<8}{note}")

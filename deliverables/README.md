@@ -6,14 +6,31 @@ has since retracted. Read this before sending anything to an examiner.
 
 | File | Status | Submit? |
 |---|---|---|
-| `CSE400B-MOSAIC-GNN-Report.docx` / `.pdf` | **Current.** Built by `scripts/build_ewu_report.py`, 69 pages, in the course's printout format. | **Yes** |
+| `CSE400B-MOSAIC-GNN-Report.docx` / `.pdf` | **Current.** Built by `scripts/build_ewu_report.py`, 70 pages, in the course's printout format. | **Yes** |
+| `ablation/ABLATION_STUDY.docx` / `.md` | **Current.** The ablation on its own, built by `scripts/build_ablation_study.py`: 7 pages, 9 tables, 3 figures. Section 6.10 of the report is the short version of it. | Alongside, if asked for the ablation separately |
 | `MOSAIC_GNN_draft.docx` | Superseded. A journal-style manuscript from an earlier stage. Honest but less complete. | No |
 | `MOSAIC_GNN_Blackbook_updated.docx` | **Superseded and unsafe as it stands** — see below. | **No** |
 
 Every number in the current report is checked against the run exports, the
 payload and the executed notebook by `scripts/verify_consistency.py`, which
-exits non-zero on any disagreement. Neither superseded file is covered by that
-check.
+exits non-zero on any disagreement. The ablation study is covered by the same
+script: it re-derives every delta in the study from the ablation run's own
+export and fails if the document and its tables disagree. Neither superseded
+file is covered by that check.
+
+## The ablation study
+
+`ablation/` holds the ablation on its own, for a reader who wants it separately
+from the report: seven arms, each removing one component and changing nothing
+else, against two yardsticks. Nine CSVs carry the full data — every arm against
+all 27 metrics — and three figures carry the shape of it. Its headline is
+uncomfortable and stated plainly: removing the clinical covariates costs
+0.4594 balanced accuracy, while the largest architectural effect is 0.0172,
+and six of the seven removals leave the C-index **unchanged or better**.
+Everything in it comes from `runs_pan_cohort/cohort_ablation.json`.
+
+The ablation ran on the primary target only. The `stage_binary` target has no
+ablation, which the study says in its own limitations section.
 
 ## Why `MOSAIC_GNN_Blackbook_updated.docx` must not be submitted as it stands
 

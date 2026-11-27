@@ -1,0 +1,4 @@
+group,arms,sum_delta_bacc,largest_arm,largest_delta,arms_outside_floor,arms_secure
+Input,2,-0.6380,Clinical covariates entirely,-0.4594,2,2
+Architecture,3,-0.0419,Gene-level relational graph,-0.0172,3,2
+Objective,2,-0.0146,Cross-omic contrastive term,-0.0079,0,0

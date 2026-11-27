@@ -1,0 +1,8 @@
+component_removed,group,seconds,sd_seconds,delta_seconds,speedup_x,delta_bacc,bacc_per_1000s_saved
+Clinical covariates entirely,Input,2030.3,20.2,+326.1,0.84,-0.4594,—
+Clinical residual path only,Input,2018.8,42.3,+314.6,0.84,-0.1785,—
+Gene-level relational graph,Architecture,1525.7,49.8,-178.5,1.12,-0.0172,-0.0967
+Module pooling and attention readout,Architecture,1886.7,115.3,+182.5,0.90,-0.0119,—
+Learned patient graph,Architecture,481.2,17.2,-1222.9,3.54,-0.0128,-0.0105
+Shared/specific disentanglement,Objective,1761.3,19.9,+57.2,0.97,-0.0068,—
+Cross-omic contrastive term,Objective,1940.0,6.4,+235.8,0.88,-0.0079,—
