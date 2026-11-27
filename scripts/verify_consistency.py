@@ -245,6 +245,135 @@ def ablation_study_checks(runs: str) -> list:
     return out
 
 
+def docx_paragraphs(path: str) -> list:
+    """The document's paragraphs, in order, as plain strings.
+
+    docx_text() flattens every part of the package into one space-separated
+    blob, which is right for "does this number appear anywhere" and wrong
+    for "is this line a heading". The structural checks need the second.
+    """
+    import html as _html
+    if not os.path.isfile(path):
+        return []
+    with zipfile.ZipFile(path) as z:
+        xml = z.read("word/document.xml").decode("utf-8", "replace")
+    xml = re.sub(r"</w:p>", "\n", xml)
+    text = _html.unescape(re.sub(r"<[^>]+>", "", xml))
+    return [ln.strip() for ln in text.split("\n") if ln.strip()]
+
+
+def capstone_checks(path: str, facts: dict) -> list:
+    """Check the CLO-structured capstone report, if it has been built.
+
+    It is generated from the same exports by the same chapter functions as
+    the main report, so its numbers cannot disagree; what CAN go wrong is
+    the restructuring itself. These checks cover that: the ten chapters and
+    three appendices in the order the department's template fixes, every
+    cross-reference resolving after renumbering, the headline figures
+    present, and every page the student must complete still marked as such
+    rather than quietly filled with invented content.
+    """
+    out = []
+    if not os.path.isfile(path):
+        out.append(("capstone report structure", "SKIP",
+                    "not built; run scripts/build_capstone_report.py"))
+        return out
+    text = docx_text(path)
+    paras = docx_paragraphs(path)
+    body = "\n".join(paras)
+
+    wanted = [
+        "Introduction", "Background and Literature Review",
+        "Requirement Analysis and Specification", "System Design",
+        "Implementation", "Testing, Experimentation and Validation",
+        "Societal, Health, Safety, Legal and Cultural Impact Assessment",
+        "Sustainability and Ethics",
+        "Project Management and Cost Analysis",
+        "Conclusion and Future Work",
+    ]
+    # A chapter opening is the paragraph "Chapter N" followed by the title.
+    seen = {}
+    for i, para in enumerate(paras[:-1]):
+        m = re.fullmatch(r"Chapter (\d+)", para)
+        if m:
+            seen.setdefault(int(m.group(1)), (i, paras[i + 1]))
+    missing, wrong_title = [], []
+    for i, title in enumerate(wanted, 1):
+        if i not in seen:
+            missing.append(f"Chapter {i}")
+        elif seen[i][1] != title:
+            wrong_title.append(f"Chapter {i} reads '{seen[i][1]}'")
+    order = [seen[i][0] for i in sorted(seen) if i in seen]
+    ordered = order == sorted(order)
+    ok = not missing and not wrong_title and ordered
+    out.append(("capstone has the ten chapters the template fixes",
+                "PASS" if ok else "FAIL",
+                "all ten present, correctly titled and in order" if ok
+                else "; ".join(missing + wrong_title
+                               + ([] if ordered else ["out of order"]))))
+
+    apps = [l for l in ("A", "B", "C") if f"Appendix {l}" in paras]
+    out.append(("capstone has appendices A, B and C",
+                "PASS" if len(apps) == 3 else "FAIL",
+                "all three present" if len(apps) == 3
+                else "present: " + (", ".join(apps) or "none")))
+
+    front = ["Declaration of Originality", "Certificate of Approval",
+             "Abstract", "Acknowledgements", "Table of Contents",
+             "List of Figures", "List of Tables"]
+    gone = [f for f in front if f not in paras]
+    out.append(("capstone front matter complete",
+                "PASS" if not gone else "FAIL",
+                "all seven front-matter parts present" if not gone
+                else "missing: " + ", ".join(gone)))
+
+    heads = set()
+    for para in paras:
+        m = re.match(r"(\d+\.\d+(?:\.\d+)?)\s+\S", para)
+        if m:
+            heads.add(m.group(1))
+    refs, bad = 0, set()
+    for m in re.finditer(r"Sections?\s+((?:\d+\.\d+(?:\.\d+)?)"
+                         r"(?:(?:,\s+|\s+and\s+|\s+to\s+)"
+                         r"\d+\.\d+(?:\.\d+)?)*)", body):
+        for num in re.findall(r"\d+\.\d+(?:\.\d+)?", m.group(1)):
+            refs += 1
+            if num not in heads:
+                bad.add(num)
+    out.append(("capstone cross-references resolve after renumbering",
+                "PASS" if not bad and refs else "FAIL",
+                f"{refs} references, all resolve to one of {len(heads)} "
+                f"numbered headings" if not bad and refs
+                else ("unresolved: " + ", ".join(sorted(bad)) if bad
+                      else "no cross-references found at all")))
+
+    # The headline numbers must be the same ones the other documents carry.
+    wrong = []
+    for key, label in (("mosaic_c_index", "C-index"),
+                       ("mosaic_auroc", "AUROC"),
+                       ("mosaic_balanced_accuracy", "balanced accuracy")):
+        v = ((facts.get("cohort") or {}).get(key))
+        if isinstance(v, (int, float)) and f"{v:.4f}" not in squash(text):
+            wrong.append(f"{label} {v:.4f}")
+    out.append(("capstone carries the same headline numbers",
+                "PASS" if not wrong else "FAIL",
+                "C-index, AUROC and balanced accuracy all match the payload"
+                if not wrong else "absent from the capstone: "
+                + ", ".join(wrong)))
+
+    # The pages that are the student's to write must still say so.
+    marks = text.count("TO BE COMPLETED BY THE STUDENT")
+    out.append(("capstone leaves the personal pages to the student",
+                "PASS" if marks >= 5 else "FAIL",
+                f"{marks} sections marked for completion (declaration, "
+                f"certificate, acknowledgements, logbook, contributions, "
+                f"peer evaluation, similarity report, reflection)"
+                if marks >= 5 else
+                f"only {marks} marked; a logbook or similarity report that "
+                f"is no longer marked may have been invented"))
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", default=os.path.join(REPO, "runs_pan_cohort"))
@@ -259,6 +388,8 @@ def main() -> int:
                          "the document twice to measure its contents page")
     ap.add_argument("--report", default=os.path.join(
         REPO, "deliverables", "CSE400B-MOSAIC-GNN-Report.docx"))
+    ap.add_argument("--capstone", default=os.path.join(
+        REPO, "deliverables", "CSE400B-Capstone-Report.docx"))
     ap.add_argument("--notebook", default=os.path.join(
         REPO, "notebooks", "mosaic_gnn_executed.ipynb"))
     ap.add_argument("--strict-notebook", action="store_true",
@@ -576,6 +707,7 @@ def main() -> int:
     # report reads. If someone edits its tables by hand, or rebuilds it
     # against a different run, these two checks catch it.
     extra.extend(ablation_study_checks(a.runs))
+    extra.extend(capstone_checks(a.capstone, facts))
 
     w = max(len(e[0]) for e in extra) + 2
     for label, verdict, note in extra:

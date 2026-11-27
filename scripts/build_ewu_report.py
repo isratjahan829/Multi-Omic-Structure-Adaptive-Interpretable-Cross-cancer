@@ -508,7 +508,24 @@ def abbreviations(doc):
 # Chapters 1-3
 # --------------------------------------------------------------------------- #
 def ch1(doc, x: F, n: N):
+    """The introduction as this report prints it.
+
+    Split into two pieces so that scripts/build_capstone_report.py can put
+    other sections between them without this report changing by a byte: it
+    calls both in order, exactly as before.
+    """
+    ch1_body(doc, x, n)
+    ch1_organization(doc, x, n)
+
+
+def ch1_body(doc, x: F, n: N):
     chapter(doc, "1", "Introduction", first=True)
+    ch1_background(doc, x, n)
+    ch1_problem(doc, x, n)
+    ch1_objectives(doc, x, n)
+
+
+def ch1_background(doc, x: F, n: N):
     section(doc, "1.1 Background")
     para(doc, "Cancer prognosis has traditionally rested on histological "
               "grade, tumour stage and a small number of molecular markers. "
@@ -541,6 +558,8 @@ def ch1(doc, x: F, n: N):
               "what that evaluation found rather than the result the "
               "architecture was designed to produce.")
 
+
+def ch1_problem(doc, x: F, n: N):
     section(doc, "1.2 Research Questions and Problem Statements")
     rich(doc, [("Primary Research Question: ", True),
                ("Does jointly modelling gene-level relational structure and "
@@ -578,6 +597,8 @@ def ch1(doc, x: F, n: N):
               "in size and event rate, and that several plausible sources of "
               "leakage can manufacture apparent performance.")
 
+
+def ch1_objectives(doc, x: F, n: N):
     section(doc, "1.3 Objectives")
     bullets(doc, [
         "To assemble a genuine pan-cancer dataset from the cBioPortal public "
@@ -597,6 +618,7 @@ def ch1(doc, x: F, n: N):
         "comparison most multi-omic papers omit.",
     ], numbered=True)
 
+def ch1_organization(doc, x: F, n: N):
     section(doc, "1.4 Organization of the Report")
     para(doc, "Chapter 2 analyses the problem, its constraints and the "
               "stakeholders affected. Chapter 3 reviews the literature on "
@@ -753,7 +775,16 @@ def ch3(doc, x: F, n: N):
 # --------------------------------------------------------------------------- #
 def ch4(doc, x: F, n: N, A: dict, figdir: str):
     chapter(doc, "4", "Design and Implementation")
+    ch4_dataset(doc, x, n, A, figdir)
+    ch4_preprocessing(doc, x, n, A, figdir)
+    ch4_graph(doc, x, n, A, figdir)
+    ch4_architecture(doc, x, n, A, figdir)
+    ch4_objective(doc, x, n, A, figdir)
+    ch4_protocol(doc, x, n, A, figdir)
+    ch4_maths(doc, x, n, A, figdir)
 
+
+def ch4_dataset(doc, x: F, n: N, A: dict, figdir: str):
     section(doc, "4.1 Dataset and Pre-Committed Feature Space")
     para(doc, "All data was retrieved from the cBioPortal public API, which "
               "redistributes the TCGA PanCancer Atlas studies in a uniform "
@@ -789,6 +820,8 @@ def ch4(doc, x: F, n: N, A: dict, figdir: str):
               "only in the subset of cohorts that record stage. Every "
               "experiment was run independently on both.")
 
+
+def ch4_preprocessing(doc, x: F, n: N, A: dict, figdir: str):
     section(doc, "4.2 Preprocessing and Leakage Controls")
     para(doc, "Each omic block was reduced to the pre-committed panel, "
               "aligned on patient identifier and converted to a dense "
@@ -816,6 +849,8 @@ def ch4(doc, x: F, n: N, A: dict, figdir: str):
          "training has finished."),
     ])
 
+
+def ch4_graph(doc, x: F, n: N, A: dict, figdir: str):
     section(doc, "4.3 Graph Construction")
     para(doc, "Two graphs are built. The gene graph has one node per gene in "
               "the panel and is constructed from the training split alone. "
@@ -841,6 +876,8 @@ def ch4(doc, x: F, n: N, A: dict, figdir: str):
               "representation rather than of a pre-chosen distance on raw "
               "features.")
 
+
+def ch4_architecture(doc, x: F, n: N, A: dict, figdir: str):
     section(doc, "4.4 Model Architecture")
     para(doc, "MOSAIC-GNN is a two-level network. At the gene level, a "
               "relational graph attention encoder passes messages over the "
@@ -883,6 +920,8 @@ def ch4(doc, x: F, n: N, A: dict, figdir: str):
               "That ratio is the reason the generalisation-gap audit in "
               "Section 6.3 is reported before any performance claim.")
 
+
+def ch4_objective(doc, x: F, n: N, A: dict, figdir: str):
     section(doc, "4.5 Training Objective")
     para(doc, "The total loss is a weighted sum of the classification "
               "cross-entropy, the Cox partial likelihood, the discrete-time "
@@ -896,6 +935,8 @@ def ch4(doc, x: F, n: N, A: dict, figdir: str):
               "why balanced accuracy rather than raw accuracy is the "
               "headline classification metric throughout.")
 
+
+def ch4_protocol(doc, x: F, n: N, A: dict, figdir: str):
     section(doc, "4.6 Evaluation Protocol")
     para(doc, "The protocol was designed so that a negative result would be "
               "visible rather than absorbed. Four elements matter.")
@@ -936,6 +977,8 @@ def ch4(doc, x: F, n: N, A: dict, figdir: str):
               "log-rank statistic over model-defined risk tertiles for "
               "survival.")
 
+
+def ch4_maths(doc, x: F, n: N, A: dict, figdir: str):
     section(doc, "4.7 Mathematical Formulation")
     para(doc, "This section states the model as equations, so that the prose "
               "above can be checked against it. Write B for the patients in a "
@@ -1111,14 +1154,19 @@ def ch4(doc, x: F, n: N, A: dict, figdir: str):
                      fv(model.get("edge_dropout"), 2)]],
                    widths=[1.5, 3.4, 1.0], font=9.0)
 
-
-
-
 # --------------------------------------------------------------------------- #
 # Chapter 5 - Experimental Setup
 # --------------------------------------------------------------------------- #
 def ch5(doc, x: F, n: N):
     chapter(doc, "5", "Experimental Setup")
+    ch5_environment(doc, x, n)
+    ch5_hyperparameters(doc, x, n)
+    ch5_scale(doc, x, n)
+    ch5_metrics(doc, x, n)
+    ch5_statistics(doc, x, n)
+
+
+def ch5_environment(doc, x: F, n: N):
     section(doc, "5.1 Computing Environment and Software")
     caption(doc, n.t() + ":", "Computing environment and the principal "
                              "software components used for every run "
@@ -1149,6 +1197,8 @@ def ch5(doc, x: F, n: N):
               "Section 5.3 states exactly which phases were therefore run "
               "at reduced settings.", space_before=8)
 
+
+def ch5_hyperparameters(doc, x: F, n: N):
     section(doc, "5.2 Hyperparameters")
     caption(doc, n.t() + ":", "Principal hyperparameters. These were chosen "
                              "from the validation split only; no value was "
@@ -1180,6 +1230,8 @@ def ch5(doc, x: F, n: N):
                        "correction across the family"],
     ], widths=[1.5, 4.6], font=9.0)
 
+
+def ch5_scale(doc, x: F, n: N):
     section(doc, "5.3 What Ran at Full Scale and What Did Not")
     para(doc, "This section exists so that no number in Chapter 6 can be "
               "read at more confidence than the run behind it supports.")
@@ -1205,6 +1257,8 @@ def ch5(doc, x: F, n: N):
          "is absent from this report rather than estimated."),
     ])
 
+
+def ch5_metrics(doc, x: F, n: N):
     section(doc, "5.4 Evaluation Metrics: Definitions")
     para(doc, "Every metric reported in Chapter 6 is defined here, so that "
               "no number in that chapter depends on the reader guessing a "
@@ -1286,6 +1340,8 @@ def ch5(doc, x: F, n: N):
               "strata separate at all, not by how much, which is what the "
               "C-index is for.")
 
+
+def ch5_statistics(doc, x: F, n: N):
     section(doc, "5.5 Statistical Procedures")
     para(doc, "Five procedures are used in Chapter 6 and each is stated "
               "here with the formula applied, so that every derived number "
@@ -1334,7 +1390,6 @@ def ch5(doc, x: F, n: N):
               "Where a phase did not run, the report says so. No number in "
               "Chapter 6 was estimated, interpolated or carried over from "
               "another configuration.")
-
 
 # --------------------------------------------------------------------------- #
 # Chapter 6 - Experimental Results and Discussion
@@ -1398,6 +1453,16 @@ def csv_table(doc, path: str, label: str, cap: str, cols=None, nrows=None,
 # Chapter 7 - Impact
 # --------------------------------------------------------------------------- #
 def ch7(doc, x: F, n: N, A: dict):
+    """Impact and sustainability as this report prints them, in one chapter.
+
+    Split for the same reason as ch1: a restructured build needs the
+    sustainability section in a chapter of its own.
+    """
+    ch7_impact(doc, x, n, A)
+    ch7_sustainability(doc, x, n, A)
+
+
+def ch7_impact(doc, x: F, n: N, A: dict):
     chapter(doc, "7", "Impact of Societal, Health and Safety Issues")
     section(doc, "7.1 Societal Impact")
     para(doc, "A prognostic model that works changes which patients are "
@@ -1455,6 +1520,8 @@ def ch7(doc, x: F, n: N, A: dict):
               "published clinical panel; the software dependencies are "
               "open-source and used within their licences.")
 
+
+def ch7_sustainability(doc, x: F, n: N, A: dict):
     section(doc, "7.4 Sustainability and Cost")
     para(doc, "The whole study ran on CPU in a single container. That "
               "constraint shaped the design — it is why the ablation ran "
@@ -2178,6 +2245,15 @@ def _cmp_rows(runs: str, panel: dict, metrics):
 
 
 def ch6_data(doc, x: F, n: N, A: dict, figdir: str):
+    """The chapter opening and the dataset section, as this report prints them.
+
+    Split so that a restructured build can put the test plan between them.
+    """
+    ch6_preamble(doc, x, n, A, figdir)
+    ch6_dataset(doc, x, n, A, figdir)
+
+
+def ch6_preamble(doc, x: F, n: N, A: dict, figdir: str):
     chapter(doc, "6", "Experimental Results and Discussion")
     para(doc, "Every number in this chapter was produced by a run that was "
               "actually executed on the assembled data, and every derived "
@@ -2202,8 +2278,10 @@ def ch6_data(doc, x: F, n: N, A: dict, figdir: str):
               "Sections 6.15 to 6.18 cover interpretation, uncertainty, cost "
               "and the second prediction target. Sections 6.19 and 6.20 "
               "discuss the whole and state what threatens it.")
-
     # ------------------------------------------------------------------ #
+
+
+def ch6_dataset(doc, x: F, n: N, A: dict, figdir: str):
     section(doc, "6.1 The Assembled Dataset")
     d = A.get("descriptives") or {}
     para(doc, "The assembly retrieved "
@@ -2302,7 +2380,6 @@ def ch6_data(doc, x: F, n: N, A: dict, figdir: str):
                               "rate and follow-up. The spread across cohorts "
                               "is the reason pooled metrics are reported "
                               "alongside per-cohort ones.", above=False)
-
 
 def ch6_panel(doc, x: F, n: N, A: dict, S: dict):
     section(doc, "6.2 The Complete Metric Panel")

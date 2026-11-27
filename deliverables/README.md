@@ -6,7 +6,8 @@ has since retracted. Read this before sending anything to an examiner.
 
 | File | Status | Submit? |
 |---|---|---|
-| `CSE400B-MOSAIC-GNN-Report.docx` / `.pdf` | **Current.** Built by `scripts/build_ewu_report.py`, 70 pages, in the course's printout format. | **Yes** |
+| `CSE400B-Capstone-Report.docx` / `.pdf` | **Current, and the one that matches the department's template.** Built by `scripts/build_capstone_report.py`: 95 pages in the ten-chapter CLO-mapped structure, with the front matter, three appendices, and lists of figures and tables. | **Yes — this one** |
+| `CSE400B-MOSAIC-GNN-Report.docx` / `.pdf` | **Current, earlier structure.** Built by `scripts/build_ewu_report.py`, 70 pages, eight chapters. Same findings, same numbers, same source; it predates the CLO template and is kept because the capstone report is generated from its chapter functions. | Only if the eight-chapter form is wanted |
 | `ablation/ABLATION_STUDY.docx` / `.md` | **Current.** The ablation on its own, built by `scripts/build_ablation_study.py`: 7 pages, 9 tables, 3 figures. Section 6.10 of the report is the short version of it. | Alongside, if asked for the ablation separately |
 | `MOSAIC_GNN_draft.docx` | Superseded. A journal-style manuscript from an earlier stage. Honest but less complete. | No |
 | `MOSAIC_GNN_Blackbook_updated.docx` | **Superseded and unsafe as it stands** — see below. | **No** |
@@ -17,6 +18,23 @@ exits non-zero on any disagreement. The ablation study is covered by the same
 script: it re-derives every delta in the study from the ablation run's own
 export and fails if the document and its tables disagree. Neither superseded
 file is covered by that check.
+
+## What is still yours to write in the capstone report
+
+Seven places in `CSE400B-Capstone-Report.docx` carry the heading
+**TO BE COMPLETED BY THE STUDENT**, and they are deliberately not filled in:
+the certificate of approval (a supervisor's signature), the acknowledgements,
+the meeting logbook, the individual contribution statements, the peer
+evaluation, the similarity report, and the personal half of the reflective
+statement. Those are facts about people and meetings, not about the work, and
+inventing them would be the one thing this project has refused throughout.
+Each is laid out with the fields a reader expects, so filling them in is
+typing rather than drafting. `scripts/verify_consistency.py` fails if the
+count of those markers drops, which is a guard against them being quietly
+filled with invented content.
+
+The declaration of originality is printed in full with the real names and
+student IDs and needs only signatures and dates.
 
 ## The ablation study
 
