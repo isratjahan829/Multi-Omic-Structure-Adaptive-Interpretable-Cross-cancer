@@ -77,7 +77,7 @@ export interface Example {
   patient: number;
   cohort: string;
   label: number;
-  time_months: number;
+  time_months: number | null;
   event: number;
   expected: {
     logits: number[];

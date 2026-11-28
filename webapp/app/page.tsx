@@ -173,8 +173,10 @@ export default function Page() {
               {m.examples.map((p, i) => (
                 <option key={p.patient} value={i}>
                   {p.cohort} · patient {p.patient} ·{" "}
-                  {p.event ? "died" : "censored"} at{" "}
-                  {p.time_months.toFixed(0)} mo
+                  {p.time_months === null
+                    ? "no follow-up recorded"
+                    : `${p.event ? "died" : "censored"} at ` +
+                      `${p.time_months.toFixed(0)} mo`}
                 </option>
               ))}
             </select>
@@ -185,8 +187,10 @@ export default function Page() {
             <div className="kv">
               <span>Follow-up</span>
               <span className="mono">
-                {ex.time_months.toFixed(1)} months,{" "}
-                {ex.event ? "death observed" : "censored"}
+                {ex.time_months === null
+                  ? "not recorded"
+                  : `${ex.time_months.toFixed(1)} months, ` +
+                    `${ex.event ? "death observed" : "censored"}`}
               </span>
             </div>
             <div className="kv">

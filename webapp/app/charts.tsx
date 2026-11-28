@@ -105,7 +105,7 @@ export function SurvivalCurve({
   event,
 }: {
   survival: number[];
-  observed: number;
+  observed: number | null;
   event: boolean;
 }) {
   const w = 520;
@@ -123,7 +123,10 @@ export function SurvivalCurve({
   // The observed follow-up is placed on the interval axis by its rank, which
   // is all the discrete-time head defines; the bins are not evenly spaced in
   // months and the axis does not pretend they are.
-  const obsAt = Math.max(0, Math.min(n - 1, Math.round((observed / 120) * (n - 1))));
+  const obsAt =
+    observed === null
+      ? null
+      : Math.max(0, Math.min(n - 1, Math.round((observed / 120) * (n - 1))));
 
   return (
     <svg
@@ -147,23 +150,22 @@ export function SurvivalCurve({
           </text>
         </g>
       ))}
-      <line
-        x1={x(obsAt)}
-        x2={x(obsAt)}
-        y1={padT}
-        y2={padT + plotH}
-        stroke={INK2}
-        strokeWidth={1}
-        strokeDasharray="4 3"
-      />
-      <text
-        x={x(obsAt) + 5}
-        y={padT + 12}
-        fontSize={10.5}
-        fill={INK2}
-      >
-        {event ? "death" : "last seen"} at {observed.toFixed(0)} mo
-      </text>
+      {obsAt !== null && observed !== null && (
+        <>
+          <line
+            x1={x(obsAt)}
+            x2={x(obsAt)}
+            y1={padT}
+            y2={padT + plotH}
+            stroke={INK2}
+            strokeWidth={1}
+            strokeDasharray="4 3"
+          />
+          <text x={x(obsAt) + 5} y={padT + 12} fontSize={10.5} fill={INK2}>
+            {event ? "death" : "last seen"} at {observed.toFixed(0)} mo
+          </text>
+        </>
+      )}
       <polyline points={pts} fill="none" stroke={C1} strokeWidth={2} />
       {survival.map((v, i) => (
         <circle key={i} cx={x(i)} cy={y(v)} r={3.2} fill={C1} />
